@@ -2,11 +2,15 @@
   "thumbnailWidth": 800,
   "maxVisible": 5,
   "overflowMode": "wrap",
-  "switchMode": "workspaces",
+  "switchMode": "applications",
   "spacing": 28,
   "padding": 24,
   "cornerRadius": 0,
   "backgroundOpacity": 0.38,
   "showWallpaper": true,
-  "appIconSize": 96
+  "appIconSize": 96,
+  "applicationAliases": {
+    "steam_app_battlenet": "battlenet",
+    "chrome-discord.com__channels_@me-Profile_1": "Discord"
+  }
 }

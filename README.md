@@ -1,9 +1,10 @@
 # Omarchy Workspace Switcher
 
-Workspace Switcher lets you move between your recently used workspaces in
-Omarchy. Hold Alt and press Tab to open a row of workspace previews
-in the centre of the focused monitor. Keep pressing Tab to move through them,
-then release Alt to switch to the highlighted workspace.
+Workspace Switcher lets you move between recently used applications, windows
+or workspaces in Omarchy. By default, hold Alt and press Tab to open a row of
+application icons in the centre of the focused monitor. Keep pressing Tab to
+move through them, then release Alt to activate the highlighted application.
+Set `switchMode` to `"workspaces"` if you prefer workspace previews.
 
 You can also configure it to switch between individual windows, in recent-use
 order, like a conventional Alt+Tab switcher. Window mode shows only open,
@@ -11,8 +12,8 @@ non-minimised windows on regular workspaces. Scratchpads, special workspaces and
 windows with no regular workspace are excluded. It does not list processes or
 background services.
 
-For an icon strip similar to the Mac application switcher, set `switchMode` to
-`"applications"`. Each application appears once, even if it has windows on
+The default `"applications"` mode shows an icon strip similar to the Mac
+application switcher. Each application appears once, even if it has windows on
 several workspaces. Selecting its icon focuses its most recently used eligible
 window. Applications without an eligible open window do not appear. The selected
 application’s name appears below its icon. This mode uses icons from the existing
@@ -23,7 +24,7 @@ layout calculations. It keeps the existing Qt interface and window capture
 components. A small compiled module connects them, without running a separate
 background program.
 
-The interface shows flat previews over a dimmed desktop. Each preview has a
+The preview modes show flat cards over a dimmed desktop. Each preview has a
 workspace number underneath it, or a window title in window mode. A thin
 theme-coloured border and a small dot mark the selection. There are no headers,
 instructions or extra controls.
@@ -87,9 +88,10 @@ installations can use this fork without changing their plugin settings.
 
 ## Using the switcher
 
-Hold Alt and tap Tab to highlight your previous workspace. Keep holding Alt
-and tap Tab again to move forward, or Shift+Tab to move backward. Release Alt
-when the workspace you want is highlighted.
+Hold Alt and tap Tab to highlight your previous application, window or
+workspace, depending on `switchMode`. Keep holding Alt and tap Tab again to
+move forward, or Shift+Tab to move backward. Release Alt when the entry you
+want is highlighted.
 
 You can also left-click a preview, workspace number or application icon to
 switch immediately, including while holding Alt. Moving the pointer does not change selection.
@@ -135,13 +137,17 @@ settings are:
   "thumbnailWidth": 800,
   "maxVisible": 5,
   "overflowMode": "wrap",
-  "switchMode": "workspaces",
+  "switchMode": "applications",
   "spacing": 28,
   "padding": 24,
   "cornerRadius": 0,
   "backgroundOpacity": 0.38,
   "showWallpaper": true,
-  "appIconSize": 96
+  "appIconSize": 96,
+  "applicationAliases": {
+    "steam_app_battlenet": "battlenet",
+    "chrome-discord.com__channels_@me-Profile_1": "Discord"
+  }
 }
 ```
 
@@ -174,8 +180,9 @@ For example:
 ```
 
 These mappings use the entry's name and icon and group its windows together.
-There are no mappings by default. A missing entry or invalid value falls back
-to the original identifier. Nothing is launched.
+The included mappings cover Battle.net and a Discord browser profile. Edit or
+remove them to match your launcher entries. A missing entry or invalid value
+falls back to the original identifier. Nothing is launched.
 
 `overflowMode` chooses how extra workspaces appear. Use `"wrap"` for stationary
 previews that continue onto a second row, and further rows when needed. The
