@@ -13,7 +13,9 @@ Item {
   property var manifest: null
   property bool opened: false
   property string overviewAppKey: ""
-  readonly property bool overviewMode: overviewAppKey.length > 0
+  property bool missionMode: false
+  property int missionDesktop: 0
+  readonly property bool overviewMode: missionMode || overviewAppKey.length > 0
   property bool surfaceVisible: false
   property var targetScreen: null
   property var originalToplevel: null
@@ -83,7 +85,7 @@ Item {
       if (record.toplevel === active) activeKey = record.key
     }
     var result = coreCall("refresh", { windowMode: appearance.windowMode, applicationMode: appearance.applicationMode,
-      overviewApp: overviewMode ? overviewAppKey : null,
+      overviewApp: overviewAppKey.length ? overviewAppKey : null,
       rows: rows.map(metadata), mruKeys: mruKeys,
       workspaceHistory: workspaceMruKeys, frozenHistory: openWorkspaceMruKeys,
       focusedWorkspaceId: Hyprland.focusedWorkspace ? focusedWorkspaceId : null,
@@ -96,11 +98,22 @@ Item {
     allWindows = result.windowOrder.map(function(index) { return rows[index] })
     if (!opened) return
     openWorkspaceMruKeys = result.frozenHistory
-    if (!result.changed) return
-    windows = result.workspaceOrder.map(function(index) { return rows[index] })
-    groups = result.groups
-    selectedIndex = result.selectedIndex
-    if (overviewMode && !groups.length) { close(); return }
+    if (!result.changed && !missionMode) return
+    var previousKey = selectedWindow ? selectedWindow.key : ""
+    var nextWindows = result.workspaceOrder.map(function(index) { return rows[index] })
+    if (missionMode) {
+      windows = nextWindows.filter(function(row) { return row.workspaceId === root.missionDesktop })
+      groups = windows.map(function(row, index) {
+        return { key: row.key, id: row.workspaceId, label: row.title, startIndex: index, size: 1 }
+      })
+      var previousIndex = windows.findIndex(function(row) { return row.key === previousKey })
+      selectedIndex = windows.length ? Math.max(0, previousIndex) : -1
+    } else {
+      windows = nextWindows
+      groups = result.groups
+      selectedIndex = result.selectedIndex
+    }
+    if (overviewMode && !missionMode && !groups.length) { close(); return }
     revealSelected()
   }
   function noteActiveToplevel() {
@@ -160,8 +173,31 @@ Item {
   function open(payloadJson) {
     var payload = ({})
     try { payload = JSON.parse(payloadJson || "{}") || ({}) } catch (error) {}
+    if (payload.mission === true) { openMissionControl(); return }
     if (payload.overview === true) { openOverview(); return }
     openWorkspace(Number(payload.direction) < 0 ? -1 : (Number(payload.direction) === 0 ? 0 : 1), payload.activation !== "explicit")
+  }
+  function openMissionControl(unused) {
+    if (opened) {
+      if (missionMode) close()
+      return "ignored"
+    }
+    missionDesktop = Math.max(1, focusedWorkspaceId)
+    missionMode = true
+    openWorkspace(0, false)
+    return "opened"
+  }
+  function selectDesktop(id) {
+    if (!missionMode || !opened || !(id > 0)) return
+    missionDesktop = id
+    rebuildWindows()
+    beginCaptureRamp()
+  }
+  function activateDesktop() {
+    var id = missionDesktop
+    if (!(id > 0)) return
+    beginClose(null, "")
+    Qt.callLater(function() { Hyprland.dispatch('hl.dsp.focus({ workspace = ' + Math.floor(id) + ' })') })
   }
   function openOverview(unused) {
     if (opened) {
@@ -228,6 +264,7 @@ Item {
   }
   function commitSelected() {
     var selected = selectedWindow
+    if (!selected && missionMode) { activateDesktop(); return }
     if (!selected && overviewMode) { close(); return }
     beginClose(selected && selected.toplevel ? selected.toplevel : originalToplevel, selected ? selected.address : "")
   }
@@ -273,6 +310,7 @@ Item {
     return JSON.stringify({ opened: opened, surfaceVisible: surfaceVisible,
       windowCount: allWindows.length, workspaceCount: workspaceKeys.length,
       switchMode: appearance.applicationMode ? "applications" : (appearance.windowMode ? "windows" : "workspaces"),
+      missionMode: missionMode, missionDesktop: missionDesktop,
       overviewMode: overviewMode, overviewAppKey: overviewAppKey,
       itemCount: groups.length, itemKeys: groups.map(function(group) { return group.key }),
       selectedWindowKey: selectedWindow ? selectedWindow.key : "",
@@ -308,6 +346,12 @@ Item {
   WindowRecords {
     id: records
     applicationMetadata: appearance.applicationMode || root.overviewMode ? appMetadata : null
+  }
+  GlobalShortcut {
+    appid: "community.window-switcher"
+    name: "mission-control"
+    description: "Mission Control: desktops and open windows"
+    onPressed: root.openMissionControl()
   }
   GlobalShortcut {
     appid: "community.window-switcher"
@@ -384,6 +428,7 @@ Item {
       root.pendingActivationAddress = ""
       root.targetScreen = null
       root.overviewAppKey = ""
+      root.missionMode = false
       noteLifecycle("hidden")
       Qt.callLater(function() {
         if (serial !== root.openSerial || root.opened || !target) return
@@ -441,6 +486,8 @@ Item {
       OverviewKeySurface {
         id: overviewKeys
         visible: root.overviewMode
+        missionMode: root.missionMode
+        onDesktopStepped: function(direction) { spaces.stepDesktop(direction) }
         columns: workspaceView.metrics.columns || 1
         count: root.groups.length
         selectedIndex: root.selectedIndex
@@ -448,17 +495,46 @@ Item {
         onCommitted: if (root.overviewMode) root.commitSelected()
         onCancelled: if (root.overviewMode) root.close()
       }
+      Image {
+        anchors.fill: parent
+        visible: root.missionMode
+        source: root.missionMode ? Commons.Util.fileUrl(appearance.backgroundPath) : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+      }
       Rectangle {
         anchors.fill: parent
         color: Commons.Util.alpha(Commons.Color.background,
-          root.opaqueBackground ? 1 : appearance.backgroundOpacity * Commons.Color.background.a)
+          root.opaqueBackground ? 1 : (root.missionMode ? 0.68 : appearance.backgroundOpacity * Commons.Color.background.a))
+      }
+      MissionSpaces {
+        id: spaces
+        visible: root.missionMode
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        height: Math.min(Commons.Style.space(210), parent.height * 0.26)
+        windows: root.allWindows
+        selectedDesktop: root.missionDesktop
+        opened: root.opened && root.missionMode
+        onDesktopSelected: function(id) { root.selectDesktop(id) }
+        onDesktopActivated: root.activateDesktop()
+      }
+      Text {
+        visible: root.missionMode && !root.windows.length
+        anchors.centerIn: parent
+        text: "No open windows on Desktop " + root.missionDesktop
+        textFormat: Text.PlainText
+        color: Commons.Color.foreground
+        font.family: Commons.Style.font.family
+        font.pixelSize: Commons.Style.font.body
       }
       Rectangle {
         id: strip
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: (root.missionMode ? spaces.height : 0) +
+          (parent.height - (root.missionMode ? spaces.height : 0) - height) / 2
         readonly property var rowMetrics: appearance.layoutMetricsFor(
           parent.width - Commons.Style.space(48) - appearance.padding * 2, root.windows,
-          parent.height - Commons.Style.space(48) - appearance.padding * 2, root.groups.length)
+          parent.height - (root.missionMode ? spaces.height : 0) - Commons.Style.space(48) - appearance.padding * 2, root.groups.length)
         width: rowMetrics.viewportWidth + appearance.padding * 2
         height: rowMetrics.viewportHeight + appearance.padding * 2
         radius: appearance.applicationMode ? Commons.Style.space(20) : appearance.cornerRadius

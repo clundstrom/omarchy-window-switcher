@@ -127,6 +127,20 @@ The binding is included in `docs/bindings.lua`. Change `CTRL + DOWN` there, or
 in your installed Hyprland bindings, if an application needs that shortcut.
 The existing switcher shortcut and its modifier-release behaviour are unchanged.
 
+## Mission Control
+
+Press Ctrl+Up to toggle Mission Control. Desktop snapshots run across the top,
+with a window grid for the selected desktop below. Click another desktop once
+to browse its windows, then click it again to enter that desktop. Ctrl+Left and
+Ctrl+Right browse desktops without leaving the overview. Arrows or Tab select
+a window; Enter or a click activates it. Escape returns to the original window.
+Ctrl+Down retains the focused application's separate window overview.
+
+The `mission-control` global shortcut and `openMissionControl` plugin method
+open this view independently of the configured Alt+Tab mode. Preview captures
+remain snapshots, with a maximum of 20 window captures and 12 desktop-strip
+captures. Existing special-workspace and minimised-window exclusions apply.
+
 ## Appearance
 
 Edit `compact.json` in the plugin directory to change the appearance. The default

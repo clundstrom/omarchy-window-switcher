@@ -4,6 +4,8 @@ import QtQuick
 // modifier-release switching keeps its existing input surface and shortcuts.
 Item {
   id: surface
+  property bool missionMode: false
+  signal desktopStepped(int direction)
   property int columns: 1
   property int count: 0
   property int selectedIndex: -1
@@ -25,6 +27,12 @@ Item {
     if (next !== current) selectionRequested(next)
   }
   Keys.onPressed: function(event) {
+    if (missionMode && (event.modifiers === Qt.ControlModifier) &&
+        (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+      desktopStepped(event.key === Qt.Key_Left ? -1 : 1)
+      event.accepted = true
+      return
+    }
     if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
     if (event.key === Qt.Key_Left) move(-1, 0)
     else if (event.key === Qt.Key_Right) move(1, 0)

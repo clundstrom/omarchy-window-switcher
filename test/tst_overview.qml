@@ -12,12 +12,14 @@ TestCase {
     anchors.fill: parent
     onSelectionRequested: function(index) { selectedIndex = index }
   }
+  SignalSpy { id: desktopSpy; target: surface; signalName: "desktopStepped" }
   SignalSpy { id: commitSpy; target: surface; signalName: "committed" }
   SignalSpy { id: cancelSpy; target: surface; signalName: "cancelled" }
   function init() {
+    surface.missionMode = false
     surface.columns = 3; surface.count = 5; surface.selectedIndex = 0
     surface.forceActiveFocus()
-    commitSpy.clear(); cancelSpy.clear()
+    commitSpy.clear(); cancelSpy.clear(); desktopSpy.clear()
   }
   function test_arrow_navigation_and_partial_last_row() {
     keyClick(Qt.Key_Right); compare(surface.selectedIndex, 1)
@@ -44,6 +46,20 @@ TestCase {
     keyClick(Qt.Key_Right, Qt.ControlModifier)
     keyClick(Qt.Key_Return, Qt.AltModifier)
     compare(surface.selectedIndex, 0); compare(commitSpy.count, 0)
+  }
+  function test_mission_desktop_navigation_does_not_move_window_selection() {
+    surface.missionMode = true
+    keyClick(Qt.Key_Right, Qt.ControlModifier)
+    keyClick(Qt.Key_Left, Qt.ControlModifier)
+    compare(desktopSpy.count, 2)
+    compare(desktopSpy.signalArguments[0][0], 1)
+    compare(desktopSpy.signalArguments[1][0], -1)
+    compare(surface.selectedIndex, 0)
+    compare(commitSpy.count, 0)
+  }
+  function test_app_overview_does_not_switch_desktops() {
+    keyClick(Qt.Key_Right, Qt.ControlModifier)
+    compare(desktopSpy.count, 0)
   }
   function test_empty_overview_navigation_is_safe() {
     surface.count = 0; surface.selectedIndex = -1
